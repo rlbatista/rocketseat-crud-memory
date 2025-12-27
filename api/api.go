@@ -45,6 +45,7 @@ func NewHandler() http.Handler {
 		r.Get("/", handleFindAll(db))
 		r.Get("/{id}", handleFindById(db))
 		r.Put("/{id}", handleUpdateUser(db))
+		r.Delete("/{id}", handleDeleteUser(db))
 	})
 	return r
 }
@@ -126,6 +127,28 @@ func handleUpdateUser(db DB) http.HandlerFunc {
 		}
 		db.data[ID(id)] = body
 		sendJson(w, Response{Data: UserWithID{ID(id), body}}, http.StatusOK)
+	}
+}
+
+func handleDeleteUser(db DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		idStr := chi.URLParam(r, "id")
+		id, err := idStrToUUID(idStr, w, r)
+		if err != nil {
+			return
+		}
+		_, ok := db.data[ID(id)]
+		if !ok {
+			sendJson(w, Response{Error: "not found"}, http.StatusNotFound)
+			return
+		}
+		delete(db.data, ID(id))
+		_, ok = db.data[ID(id)]
+		if ok {
+			sendJson(w, Response{Error: "something wrong on delete user"}, http.StatusInternalServerError)
+			return
+		}
+		sendJson(w, Response{}, http.StatusNoContent)
 	}
 }
 
