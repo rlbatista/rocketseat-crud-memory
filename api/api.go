@@ -1,0 +1,132 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/google/uuid"
+)
+
+type ID uuid.UUID
+
+func (i ID) String() string {
+	return uuid.UUID(i).String()
+}
+
+type User struct {
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Biography string `json:"biography"`
+}
+
+type UserWithID struct {
+	Id   ID   `json:"id"`
+	User User `json:"user"`
+}
+
+type DB struct {
+	data map[ID]User
+}
+
+var db DB = DB{make(map[ID]User)}
+
+func NewHandler() http.Handler {
+	r := chi.NewMux()
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.RequestID)
+	r.Use(middleware.Logger)
+	r.Get("/ping", handlePing)
+	r.Route("/api", func(r chi.Router) {
+		r.Get("/users", handleFindAll(db))
+		r.Post("/users", handleCreateUser(db))
+	})
+	return r
+}
+
+func handleFindAll(db DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		result := make([]UserWithID, len(db.data))
+		currentUser := 0
+		for k, v := range db.data {
+			result[currentUser] = UserWithID{k, v}
+			currentUser++
+		}
+		var statusCode int = http.StatusOK
+		resp := Response{Data: result}
+		if len(result) == 0 {
+			statusCode = http.StatusNoContent
+			resp = Response{}
+		}
+		sendJson(w, resp, statusCode)
+	}
+}
+
+func handleCreateUser(db DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body User
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+			return
+		}
+		errsOnUser := validateUser(body)
+		if errsOnUser != nil {
+			sendJson(w, Response{Error: errsOnUser.Error()}, http.StatusUnprocessableEntity)
+			return
+		}
+		newId := ID(uuid.New())
+		newUser := UserWithID{newId, body}
+		db.data[newId] = newUser.User
+		sendJson(w, Response{Data: newUser}, http.StatusCreated)
+	}
+}
+
+func validateUser(user User) error {
+	var errorResult error
+	if user.FirstName == "" {
+		errorResult = errors.Join(errorResult, errors.New("first name required"))
+	} else if len(user.FirstName) < 2 || len(user.FirstName) > 20 {
+		errorResult = errors.Join(errorResult, errors.New("first name must has betweem 2 and 20 chars"))
+	}
+	if user.LastName == "" {
+		errorResult = errors.Join(errorResult, errors.New("last name required"))
+	} else if len(user.LastName) < 2 || len(user.LastName) > 20 {
+		errorResult = errors.Join(errorResult, errors.New("last name must has betweem 2 and 20 chars"))
+	}
+	if user.Biography == "" {
+		errorResult = errors.Join(errorResult, errors.New("biography required"))
+	} else if len(user.Biography) < 20 || len(user.Biography) > 450 {
+		errorResult = errors.Join(errorResult, errors.New("biography must has betweem 2 and 20 chars"))
+	}
+	return errorResult
+}
+
+func handlePing(w http.ResponseWriter, r *http.Request) {
+	sendJson(w, Response{Data: map[string]string{"status": "ok"}}, http.StatusOK)
+}
+
+type Response struct {
+	Error string `json:"error,omitempty"`
+	Data  any    `json:"data,omitempty"`
+}
+
+func sendJson(w http.ResponseWriter, res Response, status int) {
+	w.Header().Set("Content-Type", "application/json")
+	data, err := json.Marshal(res)
+	if err != nil {
+		slog.Error("failed to marshal json data", "error", err)
+		sendJson(w, Response{Error: "something went wrong"}, http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(status)
+	if status == http.StatusNoContent {
+		return
+	}
+	if _, err := w.Write(data); err != nil {
+		slog.Error("failed to write response do client", "error", err)
+		return
+	}
+}
