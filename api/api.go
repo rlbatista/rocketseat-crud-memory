@@ -43,6 +43,8 @@ func NewHandler() http.Handler {
 	r.Route("/api/users", func(r chi.Router) {
 		r.Post("/", handleCreateUser(db))
 		r.Get("/", handleFindAll(db))
+		r.Get("/{id}", handleFindById(db))
+		r.Put("/{id}", handleUpdateUser(db))
 	})
 	return r
 }
@@ -82,6 +84,62 @@ func handleFindAll(db DB) http.HandlerFunc {
 		}
 		sendJson(w, resp, statusCode)
 	}
+}
+
+func handleFindById(db DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		idStr := chi.URLParam(r, "id")
+		id, err := idStrToUUID(idStr, w, r)
+		if err != nil {
+			return
+		}
+		user, ok := db.data[ID(id)]
+		if !ok {
+			sendJson(w, Response{Error: "not found"}, http.StatusNotFound)
+			return
+		}
+		sendJson(w, Response{Data: UserWithID{ID(id), user}}, http.StatusOK)
+	}
+}
+
+func handleUpdateUser(db DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		idStr := chi.URLParam(r, "id")
+		id, err := idStrToUUID(idStr, w, r)
+		if err != nil {
+			return
+		}
+		_, ok := db.data[ID(id)]
+		if !ok {
+			sendJson(w, Response{Error: "not found"}, http.StatusNotFound)
+			return
+		}
+		var body User
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+			return
+		}
+		errsOnUser := validateUser(body)
+		if errsOnUser != nil {
+			sendJson(w, Response{Error: errsOnUser.Error()}, http.StatusUnprocessableEntity)
+			return
+		}
+		db.data[ID(id)] = body
+		sendJson(w, Response{Data: UserWithID{ID(id), body}}, http.StatusOK)
+	}
+}
+
+func idStrToUUID(id string, w http.ResponseWriter, r *http.Request) (uuid.UUID, error) {
+	if id == "" {
+		sendJson(w, Response{Error: "id must be passed"}, http.StatusBadRequest)
+		return uuid.Nil, errors.New("id")
+	}
+	if err := uuid.Validate(id); err != nil {
+		sendJson(w, Response{Error: "invalid id"}, http.StatusBadRequest)
+		return uuid.Nil, errors.New("id")
+	}
+	idAsUUID, _ := uuid.Parse(id)
+	return idAsUUID, nil
 }
 
 func validateUser(user User) error {
