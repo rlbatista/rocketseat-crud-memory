@@ -33,7 +33,7 @@ func (dto *UserDTO) toDbUser(considerId bool) (db.User, error) {
 
 func fromDbUser(dbUser db.User) UserDTO {
 	return UserDTO{
-		ID:        string(dbUser.Id[:]),
+		ID:        dbUser.Id.ToString(),
 		FirstName: dbUser.FirstName,
 		LastName:  dbUser.LastName,
 		Biography: dbUser.Biography,
@@ -69,7 +69,7 @@ func FindAll() ([]UserDTO, error) {
 	for _, dbUser := range dbUsers {
 		users = append(users,
 			UserDTO{
-				ID:        string(dbUser.Id[:]),
+				ID:        dbUser.Id.ToString(),
 				FirstName: dbUser.FirstName,
 				LastName:  dbUser.LastName,
 				Biography: dbUser.Biography})

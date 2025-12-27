@@ -12,6 +12,10 @@ var db DB = DB{make(map[ID]User)}
 
 type ID uuid.UUID
 
+func (id ID) ToString() string {
+	return uuid.UUID(id).String()
+}
+
 type User struct {
 	Id        ID
 	FirstName string
