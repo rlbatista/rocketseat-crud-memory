@@ -2,6 +2,8 @@ package db
 
 import (
 	"errors"
+	"maps"
+	"slices"
 
 	"github.com/google/uuid"
 )
@@ -57,3 +59,6 @@ func Create(user User) (User, error) {
 	return newUser, nil
 }
 
+func ListAll() []User {
+	return slices.Collect(maps.Values(db.data))
+}

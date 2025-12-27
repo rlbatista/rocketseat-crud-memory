@@ -51,6 +51,7 @@ func NewHandler() http.Handler {
 
 	r.Route("/api/v2/users", func(r chi.Router) {
 		r.Post("/", handleCreateUserV2)
+		r.Get("/", handleFindAllV2)
 	})
 	return r
 }
@@ -68,6 +69,20 @@ func handleCreateUserV2(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sendJson(w, Response{Data: newUser}, http.StatusCreated)
+}
+
+func handleFindAllV2(w http.ResponseWriter, r *http.Request) {
+	users, err := service.FindAll()
+	var srvErr service.ServiceError
+	if err != nil {
+		if errors.As(err, &srvErr) {
+			sendJson(w, Response{}, http.StatusNoContent)
+			return
+		}
+		sendJson(w, Response{Error: err.Error()}, http.StatusInternalServerError)
+		return
+	}
+	sendJson(w, Response{Data: users}, http.StatusOK)
 }
 
 func handleCreateUser(db DB) http.HandlerFunc {

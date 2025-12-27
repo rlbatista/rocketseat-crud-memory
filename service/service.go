@@ -60,3 +60,19 @@ func Create(user UserDTO) (UserDTO, error) {
 	return fromDbUser(newUser), nil
 }
 
+func FindAll() ([]UserDTO, error) {
+	dbUsers := db.ListAll()
+	if len(dbUsers) == 0 {
+		return nil, ServiceError{msg: "empty data"}
+	}
+	users := make([]UserDTO, 0, len(dbUsers))
+	for _, dbUser := range dbUsers {
+		users = append(users,
+			UserDTO{
+				ID:        string(dbUser.Id[:]),
+				FirstName: dbUser.FirstName,
+				LastName:  dbUser.LastName,
+				Biography: dbUser.Biography})
+	}
+	return users, nil
+}
