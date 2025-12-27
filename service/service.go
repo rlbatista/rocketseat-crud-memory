@@ -1,0 +1,62 @@
+package service
+
+import (
+	"crud-memory/db"
+	"errors"
+
+	"github.com/google/uuid"
+)
+
+type UserDTO struct {
+	ID        string `json:"id,omitempty"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Biography string `json:"biography"`
+}
+
+func (dto *UserDTO) toDbUser(considerId bool) (db.User, error) {
+	var id uuid.UUID
+	if considerId {
+		err := uuid.Validate(dto.ID)
+		if err != nil {
+			return db.User{}, errors.New("invalid id")
+		}
+		id, _ = uuid.Parse(dto.ID)
+	}
+	return db.User{
+		Id:        db.ID(id),
+		FirstName: dto.FirstName,
+		LastName:  dto.LastName,
+		Biography: dto.Biography,
+	}, nil
+}
+
+func fromDbUser(dbUser db.User) UserDTO {
+	return UserDTO{
+		ID:        string(dbUser.Id[:]),
+		FirstName: dbUser.FirstName,
+		LastName:  dbUser.LastName,
+		Biography: dbUser.Biography,
+	}
+}
+
+type ServiceError struct {
+	msg string
+}
+
+func (se ServiceError) Error() string {
+	return se.msg
+}
+
+func Create(user UserDTO) (UserDTO, error) {
+	dbUser, err := user.toDbUser(false)
+	if err != nil {
+		return UserDTO{}, err
+	}
+	newUser, err := db.Create(dbUser)
+	if err != nil {
+		return UserDTO{}, err
+	}
+	return fromDbUser(newUser), nil
+}
+

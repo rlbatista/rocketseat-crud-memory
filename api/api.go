@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crud-memory/service"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -47,7 +48,26 @@ func NewHandler() http.Handler {
 		r.Put("/{id}", handleUpdateUser(db))
 		r.Delete("/{id}", handleDeleteUser(db))
 	})
+
+	r.Route("/api/v2/users", func(r chi.Router) {
+		r.Post("/", handleCreateUserV2)
+	})
 	return r
+}
+
+func handleCreateUserV2(w http.ResponseWriter, r *http.Request) {
+	var body service.UserDTO
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+		return
+	}
+	defer r.Body.Close()
+	newUser, err := service.Create(body)
+	if err != nil {
+		sendJson(w, Response{Error: err.Error()}, http.StatusUnprocessableEntity)
+		return
+	}
+	sendJson(w, Response{Data: newUser}, http.StatusCreated)
 }
 
 func handleCreateUser(db DB) http.HandlerFunc {
