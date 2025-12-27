@@ -13,8 +13,8 @@ import (
 
 type ID uuid.UUID
 
-func (i ID) String() string {
-	return uuid.UUID(i).String()
+func (i ID) MarshalJSON() ([]byte, error) {
+	return json.Marshal(uuid.UUID(i).String())
 }
 
 type User struct {
@@ -40,29 +40,11 @@ func NewHandler() http.Handler {
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
 	r.Get("/ping", handlePing)
-	r.Route("/api", func(r chi.Router) {
-		r.Get("/users", handleFindAll(db))
-		r.Post("/users", handleCreateUser(db))
+	r.Route("/api/users", func(r chi.Router) {
+		r.Post("/", handleCreateUser(db))
+		r.Get("/", handleFindAll(db))
 	})
 	return r
-}
-
-func handleFindAll(db DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		result := make([]UserWithID, len(db.data))
-		currentUser := 0
-		for k, v := range db.data {
-			result[currentUser] = UserWithID{k, v}
-			currentUser++
-		}
-		var statusCode int = http.StatusOK
-		resp := Response{Data: result}
-		if len(result) == 0 {
-			statusCode = http.StatusNoContent
-			resp = Response{}
-		}
-		sendJson(w, resp, statusCode)
-	}
 }
 
 func handleCreateUser(db DB) http.HandlerFunc {
@@ -81,6 +63,24 @@ func handleCreateUser(db DB) http.HandlerFunc {
 		newUser := UserWithID{newId, body}
 		db.data[newId] = newUser.User
 		sendJson(w, Response{Data: newUser}, http.StatusCreated)
+	}
+}
+
+func handleFindAll(db DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		result := make([]UserWithID, len(db.data))
+		currentUser := 0
+		for k, v := range db.data {
+			result[currentUser] = UserWithID{k, v}
+			currentUser++
+		}
+		var statusCode int = http.StatusOK
+		resp := Response{Data: result}
+		if len(result) == 0 {
+			statusCode = http.StatusNoContent
+			resp = Response{}
+		}
+		sendJson(w, resp, statusCode)
 	}
 }
 
