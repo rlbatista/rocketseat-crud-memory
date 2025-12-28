@@ -50,6 +50,11 @@ func (se ServiceError) Error() string {
 	return se.msg
 }
 
+var srvDBMapErrCode = map[int]int{
+	db.ERR_NOT_FOUND:  http.StatusNotFound,
+	db.ERR_VALIDATION: http.StatusUnprocessableEntity,
+}
+
 func Create(user UserDTO) (UserDTO, error) {
 	dbUser, err := user.toDbUser(false)
 	if err != nil {
@@ -92,4 +97,20 @@ func FindById(id string) (UserDTO, error) {
 		return UserDTO{}, ServiceError{"not found", http.StatusNotFound}
 	}
 	return fromDbUser(user), nil
+}
+
+func Update(user UserDTO) (UserDTO, error) {
+	dbUser, err := user.toDbUser(true)
+	if err != nil {
+		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
+	}
+	updatedUser, err := db.Update(dbUser)
+	if err != nil {
+		var dbErr db.DBError
+		if errors.As(err, &dbErr) {
+			return UserDTO{}, ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
+		}
+		return UserDTO{}, ServiceError{err.Error(), http.StatusInternalServerError}
+	}
+	return fromDbUser(updatedUser), nil
 }

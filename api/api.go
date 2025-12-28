@@ -53,6 +53,7 @@ func NewHandler() http.Handler {
 		r.Post("/", handleCreateUserV2)
 		r.Get("/", handleFindAllV2)
 		r.Get("/{id}", handleFindByIdV2)
+		r.Put("/{id}", handleUpdateUserV2)
 	})
 	return r
 }
@@ -88,6 +89,20 @@ func handleFindByIdV2(w http.ResponseWriter, r *http.Request) {
 	sendJson(w, Response{Data: user}, http.StatusOK)
 }
 
+func handleUpdateUserV2(w http.ResponseWriter, r *http.Request) {
+	var body service.UserDTO
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+		return
+	}
+	defer r.Body.Close()
+	updatedUser, err := service.Update(getUserWithId(chi.URLParam(r, "id"), body))
+	if mustRespondWithCorrectError(err, w) {
+		return
+	}
+	sendJson(w, Response{Data: updatedUser}, http.StatusCreated)
+}
+
 func mustRespondWithCorrectError(err error, w http.ResponseWriter) bool {
 	if err == nil {
 		return false
@@ -99,6 +114,15 @@ func mustRespondWithCorrectError(err error, w http.ResponseWriter) bool {
 	}
 	sendJson(w, Response{Error: err.Error()}, http.StatusInternalServerError)
 	return true
+}
+
+func getUserWithId(id string, user service.UserDTO) service.UserDTO {
+	return service.UserDTO{
+		ID:        id,
+		FirstName: user.FirstName,
+		LastName:  user.LastName,
+		Biography: user.Biography,
+	}
 }
 
 func handleCreateUser(db DB) http.HandlerFunc {
