@@ -52,6 +52,7 @@ func NewHandler() http.Handler {
 	r.Route("/api/v2/users", func(r chi.Router) {
 		r.Post("/", handleCreateUserV2)
 		r.Get("/", handleFindAllV2)
+		r.Get("/{id}", handleFindByIdV2)
 	})
 	return r
 }
@@ -79,13 +80,21 @@ func handleFindAllV2(w http.ResponseWriter, r *http.Request) {
 	sendJson(w, Response{Data: users}, http.StatusOK)
 }
 
+func handleFindByIdV2(w http.ResponseWriter, r *http.Request) {
+	user, err := service.FindById(chi.URLParam(r, "id"))
+	if mustRespondWithCorrectError(err, w) {
+		return
+	}
+	sendJson(w, Response{Data: user}, http.StatusOK)
+}
+
 func mustRespondWithCorrectError(err error, w http.ResponseWriter) bool {
 	if err == nil {
 		return false
 	}
 	var srvErr service.ServiceError
 	if errors.As(err, &srvErr) {
-		sendJson(w, Response{}, srvErr.Code)
+		sendJson(w, Response{Error: srvErr.Error()}, srvErr.Code)
 		return true
 	}
 	sendJson(w, Response{Error: err.Error()}, http.StatusInternalServerError)

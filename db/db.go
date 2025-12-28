@@ -66,3 +66,8 @@ func Create(user User) (User, error) {
 func ListAll() []User {
 	return slices.Collect(maps.Values(db.data))
 }
+
+func GetById(id ID) (user User, found bool) {
+	user, found = db.data[id]
+	return
+}

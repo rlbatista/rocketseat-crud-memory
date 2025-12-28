@@ -15,7 +15,7 @@ type UserDTO struct {
 	Biography string `json:"biography"`
 }
 
-func (dto *UserDTO) toDbUser(considerId bool) (db.User, error) {
+func (dto UserDTO) toDbUser(considerId bool) (db.User, error) {
 	var id uuid.UUID
 	if considerId {
 		err := uuid.Validate(dto.ID)
@@ -77,4 +77,19 @@ func FindAll() ([]UserDTO, error) {
 				Biography: dbUser.Biography})
 	}
 	return users, nil
+}
+
+func FindById(id string) (UserDTO, error) {
+	if id == "" {
+		return UserDTO{}, ServiceError{"id must be passed", http.StatusBadRequest}
+	}
+	dbUserJustId, err := UserDTO{ID: id}.toDbUser(true)
+	if err != nil {
+		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
+	}
+	user, found := db.GetById(dbUserJustId.Id)
+	if !found {
+		return UserDTO{}, ServiceError{"not found", http.StatusNotFound}
+	}
+	return fromDbUser(user), nil
 }
