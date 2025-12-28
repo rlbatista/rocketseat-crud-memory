@@ -60,13 +60,11 @@ func NewHandler() http.Handler {
 }
 
 func handleCreateUserV2(w http.ResponseWriter, r *http.Request) {
-	var body service.UserDTO
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+	userDto, err := extractUserFromRequest(w, r)
+	if err != nil {
 		return
 	}
-	defer r.Body.Close()
-	newUser, err := service.Create(body)
+	newUser, err := service.Create(userDto)
 	if err != nil {
 		sendJson(w, Response{Error: err.Error()}, http.StatusUnprocessableEntity)
 		return
@@ -91,13 +89,12 @@ func handleFindByIdV2(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleUpdateUserV2(w http.ResponseWriter, r *http.Request) {
-	var body service.UserDTO
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+	userDto, err := extractUserFromRequest(w, r)
+	if err != nil {
 		return
 	}
 	defer r.Body.Close()
-	updatedUser, err := service.Update(getUserWithId(chi.URLParam(r, "id"), body))
+	updatedUser, err := service.Update(getUserWithId(chi.URLParam(r, "id"), userDto))
 	if mustRespondWithCorrectError(err, w) {
 		return
 	}
@@ -110,6 +107,16 @@ func handleDeleteUserV2(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sendJson(w, Response{}, http.StatusNoContent)
+}
+
+func extractUserFromRequest(w http.ResponseWriter, r *http.Request) (service.UserDTO, error) {
+	var body service.UserDTO
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+		return service.UserDTO{}, err
+	}
+	defer r.Body.Close()
+	return body, nil
 }
 
 func mustRespondWithCorrectError(err error, w http.ResponseWriter) bool {
