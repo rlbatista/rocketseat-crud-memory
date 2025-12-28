@@ -114,3 +114,30 @@ func Update(user UserDTO) (UserDTO, error) {
 	}
 	return fromDbUser(updatedUser), nil
 }
+
+func Delete(id string) error {
+	idAsUUID, err := idStrToUUID(id)
+	if err != nil {
+		return err
+	}
+	err = db.Delete(db.ID(idAsUUID))
+	if err != nil {
+		var dbErr db.DBError
+		if errors.As(err, &dbErr) {
+			return ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
+		}
+		return ServiceError{err.Error(), http.StatusInternalServerError}
+	}
+	return nil
+}
+
+func idStrToUUID(id string) (uuid.UUID, error) {
+	if id == "" {
+		return uuid.Nil, ServiceError{"id must be passed", http.StatusBadRequest}
+	}
+	if err := uuid.Validate(id); err != nil {
+		return uuid.Nil, ServiceError{"invalid id", http.StatusBadRequest}
+	}
+	idAsUUID, _ := uuid.Parse(id)
+	return idAsUUID, nil
+}

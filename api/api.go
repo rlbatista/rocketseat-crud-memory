@@ -54,6 +54,7 @@ func NewHandler() http.Handler {
 		r.Get("/", handleFindAllV2)
 		r.Get("/{id}", handleFindByIdV2)
 		r.Put("/{id}", handleUpdateUserV2)
+		r.Delete("/{id}", handleDeleteUserV2)
 	})
 	return r
 }
@@ -101,6 +102,14 @@ func handleUpdateUserV2(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sendJson(w, Response{Data: updatedUser}, http.StatusCreated)
+}
+
+func handleDeleteUserV2(w http.ResponseWriter, r *http.Request) {
+	err := service.Delete(chi.URLParam(r, "id"))
+	if mustRespondWithCorrectError(err, w) {
+		return
+	}
+	sendJson(w, Response{}, http.StatusNoContent)
 }
 
 func mustRespondWithCorrectError(err error, w http.ResponseWriter) bool {

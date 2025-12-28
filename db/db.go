@@ -102,3 +102,12 @@ func Update(user User) (User, error) {
 	db.data[user.Id] = updatedUser
 	return user, nil
 }
+
+func Delete(id ID) error {
+	_, found := db.data[id]
+	if !found {
+		return DBError{"not found", ERR_NOT_FOUND}
+	}
+	delete(db.data, id)
+	return nil
+}
