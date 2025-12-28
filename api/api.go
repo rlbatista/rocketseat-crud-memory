@@ -29,37 +29,27 @@ type UserWithID struct {
 	User User `json:"user"`
 }
 
-type DB struct {
-	data map[ID]User
+type Response struct {
+	Error string `json:"error,omitempty"`
+	Data  any    `json:"data,omitempty"`
 }
-
-var db DB = DB{make(map[ID]User)}
 
 func NewHandler() http.Handler {
 	r := chi.NewMux()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
-	r.Get("/ping", handlePing)
 	r.Route("/api/users", func(r chi.Router) {
-		r.Post("/", handleCreateUser(db))
-		r.Get("/", handleFindAll(db))
-		r.Get("/{id}", handleFindById(db))
-		r.Put("/{id}", handleUpdateUser(db))
-		r.Delete("/{id}", handleDeleteUser(db))
-	})
-
-	r.Route("/api/v2/users", func(r chi.Router) {
-		r.Post("/", handleCreateUserV2)
-		r.Get("/", handleFindAllV2)
-		r.Get("/{id}", handleFindByIdV2)
-		r.Put("/{id}", handleUpdateUserV2)
-		r.Delete("/{id}", handleDeleteUserV2)
+		r.Post("/", handleCreateUser)
+		r.Get("/", handleFindAll)
+		r.Get("/{id}", handleFindById)
+		r.Put("/{id}", handleUpdateUser)
+		r.Delete("/{id}", handleDeleteUser)
 	})
 	return r
 }
 
-func handleCreateUserV2(w http.ResponseWriter, r *http.Request) {
+func handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	userDto, err := extractUserFromRequest(w, r)
 	if err != nil {
 		return
@@ -72,7 +62,7 @@ func handleCreateUserV2(w http.ResponseWriter, r *http.Request) {
 	sendJson(w, Response{Data: newUser}, http.StatusCreated)
 }
 
-func handleFindAllV2(w http.ResponseWriter, r *http.Request) {
+func handleFindAll(w http.ResponseWriter, r *http.Request) {
 	users, err := service.FindAll()
 	if mustRespondWithCorrectError(err, w) {
 		return
@@ -80,7 +70,7 @@ func handleFindAllV2(w http.ResponseWriter, r *http.Request) {
 	sendJson(w, Response{Data: users}, http.StatusOK)
 }
 
-func handleFindByIdV2(w http.ResponseWriter, r *http.Request) {
+func handleFindById(w http.ResponseWriter, r *http.Request) {
 	user, err := service.FindById(chi.URLParam(r, "id"))
 	if mustRespondWithCorrectError(err, w) {
 		return
@@ -88,7 +78,7 @@ func handleFindByIdV2(w http.ResponseWriter, r *http.Request) {
 	sendJson(w, Response{Data: user}, http.StatusOK)
 }
 
-func handleUpdateUserV2(w http.ResponseWriter, r *http.Request) {
+func handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	userDto, err := extractUserFromRequest(w, r)
 	if err != nil {
 		return
@@ -101,7 +91,7 @@ func handleUpdateUserV2(w http.ResponseWriter, r *http.Request) {
 	sendJson(w, Response{Data: updatedUser}, http.StatusCreated)
 }
 
-func handleDeleteUserV2(w http.ResponseWriter, r *http.Request) {
+func handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 	err := service.Delete(chi.URLParam(r, "id"))
 	if mustRespondWithCorrectError(err, w) {
 		return
@@ -139,150 +129,6 @@ func getUserWithId(id string, user service.UserDTO) service.UserDTO {
 		LastName:  user.LastName,
 		Biography: user.Biography,
 	}
-}
-
-func handleCreateUser(db DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var body User
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
-			return
-		}
-		errsOnUser := validateUser(body)
-		if errsOnUser != nil {
-			sendJson(w, Response{Error: errsOnUser.Error()}, http.StatusUnprocessableEntity)
-			return
-		}
-		newId := ID(uuid.New())
-		newUser := UserWithID{newId, body}
-		db.data[newId] = newUser.User
-		sendJson(w, Response{Data: newUser}, http.StatusCreated)
-	}
-}
-
-func handleFindAll(db DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		result := make([]UserWithID, len(db.data))
-		currentUser := 0
-		for k, v := range db.data {
-			result[currentUser] = UserWithID{k, v}
-			currentUser++
-		}
-		var statusCode int = http.StatusOK
-		resp := Response{Data: result}
-		if len(result) == 0 {
-			statusCode = http.StatusNoContent
-			resp = Response{}
-		}
-		sendJson(w, resp, statusCode)
-	}
-}
-
-func handleFindById(db DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		idStr := chi.URLParam(r, "id")
-		id, err := idStrToUUID(idStr, w, r)
-		if err != nil {
-			return
-		}
-		user, ok := db.data[ID(id)]
-		if !ok {
-			sendJson(w, Response{Error: "not found"}, http.StatusNotFound)
-			return
-		}
-		sendJson(w, Response{Data: UserWithID{ID(id), user}}, http.StatusOK)
-	}
-}
-
-func handleUpdateUser(db DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		idStr := chi.URLParam(r, "id")
-		id, err := idStrToUUID(idStr, w, r)
-		if err != nil {
-			return
-		}
-		_, ok := db.data[ID(id)]
-		if !ok {
-			sendJson(w, Response{Error: "not found"}, http.StatusNotFound)
-			return
-		}
-		var body User
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			sendJson(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
-			return
-		}
-		errsOnUser := validateUser(body)
-		if errsOnUser != nil {
-			sendJson(w, Response{Error: errsOnUser.Error()}, http.StatusUnprocessableEntity)
-			return
-		}
-		db.data[ID(id)] = body
-		sendJson(w, Response{Data: UserWithID{ID(id), body}}, http.StatusOK)
-	}
-}
-
-func handleDeleteUser(db DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		idStr := chi.URLParam(r, "id")
-		id, err := idStrToUUID(idStr, w, r)
-		if err != nil {
-			return
-		}
-		_, ok := db.data[ID(id)]
-		if !ok {
-			sendJson(w, Response{Error: "not found"}, http.StatusNotFound)
-			return
-		}
-		delete(db.data, ID(id))
-		_, ok = db.data[ID(id)]
-		if ok {
-			sendJson(w, Response{Error: "something wrong on delete user"}, http.StatusInternalServerError)
-			return
-		}
-		sendJson(w, Response{}, http.StatusNoContent)
-	}
-}
-
-func idStrToUUID(id string, w http.ResponseWriter, r *http.Request) (uuid.UUID, error) {
-	if id == "" {
-		sendJson(w, Response{Error: "id must be passed"}, http.StatusBadRequest)
-		return uuid.Nil, errors.New("id")
-	}
-	if err := uuid.Validate(id); err != nil {
-		sendJson(w, Response{Error: "invalid id"}, http.StatusBadRequest)
-		return uuid.Nil, errors.New("id")
-	}
-	idAsUUID, _ := uuid.Parse(id)
-	return idAsUUID, nil
-}
-
-func validateUser(user User) error {
-	var errorResult error
-	if user.FirstName == "" {
-		errorResult = errors.Join(errorResult, errors.New("first name required"))
-	} else if len(user.FirstName) < 2 || len(user.FirstName) > 20 {
-		errorResult = errors.Join(errorResult, errors.New("first name must has betweem 2 and 20 chars"))
-	}
-	if user.LastName == "" {
-		errorResult = errors.Join(errorResult, errors.New("last name required"))
-	} else if len(user.LastName) < 2 || len(user.LastName) > 20 {
-		errorResult = errors.Join(errorResult, errors.New("last name must has betweem 2 and 20 chars"))
-	}
-	if user.Biography == "" {
-		errorResult = errors.Join(errorResult, errors.New("biography required"))
-	} else if len(user.Biography) < 20 || len(user.Biography) > 450 {
-		errorResult = errors.Join(errorResult, errors.New("biography must has betweem 2 and 20 chars"))
-	}
-	return errorResult
-}
-
-func handlePing(w http.ResponseWriter, r *http.Request) {
-	sendJson(w, Response{Data: map[string]string{"status": "ok"}}, http.StatusOK)
-}
-
-type Response struct {
-	Error string `json:"error,omitempty"`
-	Data  any    `json:"data,omitempty"`
 }
 
 func sendJson(w http.ResponseWriter, res Response, status int) {
