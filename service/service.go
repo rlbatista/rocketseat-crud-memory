@@ -3,6 +3,7 @@ package service
 import (
 	"crud-memory/db"
 	"errors"
+	"net/http"
 
 	"github.com/google/uuid"
 )
@@ -41,7 +42,8 @@ func fromDbUser(dbUser db.User) UserDTO {
 }
 
 type ServiceError struct {
-	msg string
+	msg  string
+	Code int
 }
 
 func (se ServiceError) Error() string {
@@ -63,7 +65,7 @@ func Create(user UserDTO) (UserDTO, error) {
 func FindAll() ([]UserDTO, error) {
 	dbUsers := db.ListAll()
 	if len(dbUsers) == 0 {
-		return nil, ServiceError{msg: "empty data"}
+		return nil, ServiceError{msg: "empty data", Code: http.StatusNoContent}
 	}
 	users := make([]UserDTO, 0, len(dbUsers))
 	for _, dbUser := range dbUsers {

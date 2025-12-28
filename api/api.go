@@ -73,16 +73,23 @@ func handleCreateUserV2(w http.ResponseWriter, r *http.Request) {
 
 func handleFindAllV2(w http.ResponseWriter, r *http.Request) {
 	users, err := service.FindAll()
-	var srvErr service.ServiceError
-	if err != nil {
-		if errors.As(err, &srvErr) {
-			sendJson(w, Response{}, http.StatusNoContent)
-			return
-		}
-		sendJson(w, Response{Error: err.Error()}, http.StatusInternalServerError)
+	if mustRespondWithCorrectError(err, w) {
 		return
 	}
 	sendJson(w, Response{Data: users}, http.StatusOK)
+}
+
+func mustRespondWithCorrectError(err error, w http.ResponseWriter) bool {
+	if err == nil {
+		return false
+	}
+	var srvErr service.ServiceError
+	if errors.As(err, &srvErr) {
+		sendJson(w, Response{}, srvErr.Code)
+		return true
+	}
+	sendJson(w, Response{Error: err.Error()}, http.StatusInternalServerError)
+	return true
 }
 
 func handleCreateUser(db DB) http.HandlerFunc {
