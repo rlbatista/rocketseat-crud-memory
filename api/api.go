@@ -36,9 +36,9 @@ type Response struct {
 
 func NewHandler() http.Handler {
 	r := chi.NewMux()
+	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
-	r.Use(middleware.Logger)
 	r.Route("/api/users", func(r chi.Router) {
 		r.Post("/", handleCreateUser)
 		r.Get("/", handleFindAll)
