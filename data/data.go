@@ -1,14 +1,23 @@
 package data
 
 import (
+	"context"
+	db "crud-memory/db/impl"
 	"errors"
-	"maps"
-	"slices"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var db DB = DB{make(map[ID]User)}
+type UserRepository struct {
+	ctx     context.Context
+	queries *db.Queries
+}
+
+func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
+	return &UserRepository{context.Background(), db.New(pool)}
+}
 
 type ID uuid.UUID
 
@@ -23,10 +32,6 @@ type User struct {
 	Biography string
 }
 
-type DB struct {
-	data map[ID]User
-}
-
 type DBError struct {
 	msg  string
 	Code int
@@ -38,6 +43,7 @@ func (dbE DBError) Error() string {
 
 const ERR_NOT_FOUND int = 10
 const ERR_VALIDATION int = 20
+const ERR_USER_CREATION int = 30
 
 func validateUser(user User) error {
 	var errorResult error
@@ -59,55 +65,62 @@ func validateUser(user User) error {
 	return errorResult
 }
 
-func Create(user User) (User, error) {
+func (u *UserRepository) Create(user User) (User, error) {
 	err := validateUser(user)
 	if err != nil {
 		return User{}, err
 	}
-	newId := ID(uuid.New())
-	newUser := User{
-		Id:        newId,
-		FirstName: user.FirstName,
-		LastName:  user.LastName,
-		Biography: user.Biography,
+	newUser := db.CreateUserParams{
+		FirstName: pgtype.Text{String: user.FirstName, Valid: true},
+		LastName:  pgtype.Text{String: user.LastName, Valid: true},
+		Biography: pgtype.Text{String: user.Biography, Valid: true},
 	}
-	db.data[newId] = newUser
-	return newUser, nil
-}
-
-func ListAll() []User {
-	return slices.Collect(maps.Values(db.data))
-}
-
-func GetById(id ID) (user User, found bool) {
-	user, found = db.data[id]
-	return
-}
-
-func Update(user User) (User, error) {
-	err := validateUser(user)
+	savedUser, err := u.queries.CreateUser(u.ctx, newUser)
 	if err != nil {
-		return User{}, err
+		return User{}, DBError{"can't create new user", ERR_USER_CREATION}
 	}
-	_, found := db.data[user.Id]
-	if !found {
-		return User{}, DBError{"not found", ERR_NOT_FOUND}
+	userToReturn := User{
+		Id:        savedUser.ID.Bytes,
+		FirstName: savedUser.FirstName.String,
+		LastName:  savedUser.LastName.String,
+		Biography: savedUser.Biography.String,
 	}
-	updatedUser := User{
-		Id:        user.Id,
-		FirstName: user.FirstName,
-		LastName:  user.LastName,
-		Biography: user.Biography,
-	}
-	db.data[user.Id] = updatedUser
-	return user, nil
+	return userToReturn, nil
 }
 
-func Delete(id ID) error {
-	_, found := db.data[id]
-	if !found {
-		return DBError{"not found", ERR_NOT_FOUND}
-	}
-	delete(db.data, id)
-	return nil
-}
+// func ListAll() []User {
+// 	return slices.Collect(maps.Values(db.data))
+// }
+
+// func GetById(id ID) (user User, found bool) {
+// 	user, found = db.data[id]
+// 	return
+// }
+
+// func Update(user User) (User, error) {
+// 	err := validateUser(user)
+// 	if err != nil {
+// 		return User{}, err
+// 	}
+// 	_, found := db.data[user.Id]
+// 	if !found {
+// 		return User{}, DBError{"not found", ERR_NOT_FOUND}
+// 	}
+// 	updatedUser := User{
+// 		Id:        user.Id,
+// 		FirstName: user.FirstName,
+// 		LastName:  user.LastName,
+// 		Biography: user.Biography,
+// 	}
+// 	db.data[user.Id] = updatedUser
+// 	return user, nil
+// }
+
+// func Delete(id ID) error {
+// 	_, found := db.data[id]
+// 	if !found {
+// 		return DBError{"not found", ERR_NOT_FOUND}
+// 	}
+// 	delete(db.data, id)
+// 	return nil
+// }

@@ -1,7 +1,7 @@
 package service
 
 import (
-	"crud-memory/data"
+	data "crud-memory/data"
 	"errors"
 	"net/http"
 
@@ -51,85 +51,94 @@ func (se ServiceError) Error() string {
 }
 
 var srvDBMapErrCode = map[int]int{
-	data.ERR_NOT_FOUND:  http.StatusNotFound,
-	data.ERR_VALIDATION: http.StatusUnprocessableEntity,
+	data.ERR_NOT_FOUND:     http.StatusNotFound,
+	data.ERR_VALIDATION:    http.StatusUnprocessableEntity,
+	data.ERR_USER_CREATION: http.StatusInternalServerError,
 }
 
-func Create(user UserDTO) (UserDTO, error) {
+func NewUserService(repo data.UserRepository) *UserService {
+	return &UserService{repo}
+}
+
+type UserService struct {
+	repo data.UserRepository
+}
+
+func (s *UserService) Create(user UserDTO) (UserDTO, error) {
 	dbUser, err := user.toDbUser(false)
 	if err != nil {
 		return UserDTO{}, err
 	}
-	newUser, err := data.Create(dbUser)
+	newUser, err := s.repo.Create(dbUser)
 	if err != nil {
 		return UserDTO{}, err
 	}
 	return fromDbUser(newUser), nil
 }
 
-func FindAll() ([]UserDTO, error) {
-	dbUsers := data.ListAll()
-	if len(dbUsers) == 0 {
-		return nil, ServiceError{msg: "empty data", Code: http.StatusNoContent}
-	}
-	users := make([]UserDTO, 0, len(dbUsers))
-	for _, dbUser := range dbUsers {
-		users = append(users,
-			UserDTO{
-				ID:        dbUser.Id.ToString(),
-				FirstName: dbUser.FirstName,
-				LastName:  dbUser.LastName,
-				Biography: dbUser.Biography})
-	}
-	return users, nil
-}
+// func FindAll() ([]UserDTO, error) {
+// 	dbUsers := data.ListAll()
+// 	if len(dbUsers) == 0 {
+// 		return nil, ServiceError{msg: "empty data", Code: http.StatusNoContent}
+// 	}
+// 	users := make([]UserDTO, 0, len(dbUsers))
+// 	for _, dbUser := range dbUsers {
+// 		users = append(users,
+// 			UserDTO{
+// 				ID:        dbUser.Id.ToString(),
+// 				FirstName: dbUser.FirstName,
+// 				LastName:  dbUser.LastName,
+// 				Biography: dbUser.Biography})
+// 	}
+// 	return users, nil
+// }
 
-func FindById(id string) (UserDTO, error) {
-	if id == "" {
-		return UserDTO{}, ServiceError{"id must be passed", http.StatusBadRequest}
-	}
-	dbUserJustId, err := UserDTO{ID: id}.toDbUser(true)
-	if err != nil {
-		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
-	}
-	user, found := data.GetById(dbUserJustId.Id)
-	if !found {
-		return UserDTO{}, ServiceError{"not found", http.StatusNotFound}
-	}
-	return fromDbUser(user), nil
-}
+// func FindById(id string) (UserDTO, error) {
+// 	if id == "" {
+// 		return UserDTO{}, ServiceError{"id must be passed", http.StatusBadRequest}
+// 	}
+// 	dbUserJustId, err := UserDTO{ID: id}.toDbUser(true)
+// 	if err != nil {
+// 		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
+// 	}
+// 	user, found := data.GetById(dbUserJustId.Id)
+// 	if !found {
+// 		return UserDTO{}, ServiceError{"not found", http.StatusNotFound}
+// 	}
+// 	return fromDbUser(user), nil
+// }
 
-func Update(user UserDTO) (UserDTO, error) {
-	dbUser, err := user.toDbUser(true)
-	if err != nil {
-		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
-	}
-	updatedUser, err := data.Update(dbUser)
-	if err != nil {
-		var dbErr data.DBError
-		if errors.As(err, &dbErr) {
-			return UserDTO{}, ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
-		}
-		return UserDTO{}, ServiceError{err.Error(), http.StatusInternalServerError}
-	}
-	return fromDbUser(updatedUser), nil
-}
+// func Update(user UserDTO) (UserDTO, error) {
+// 	dbUser, err := user.toDbUser(true)
+// 	if err != nil {
+// 		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
+// 	}
+// 	updatedUser, err := data.Update(dbUser)
+// 	if err != nil {
+// 		var dbErr data.DBError
+// 		if errors.As(err, &dbErr) {
+// 			return UserDTO{}, ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
+// 		}
+// 		return UserDTO{}, ServiceError{err.Error(), http.StatusInternalServerError}
+// 	}
+// 	return fromDbUser(updatedUser), nil
+// }
 
-func Delete(id string) error {
-	idAsUUID, err := idStrToUUID(id)
-	if err != nil {
-		return err
-	}
-	err = data.Delete(data.ID(idAsUUID))
-	if err != nil {
-		var dbErr data.DBError
-		if errors.As(err, &dbErr) {
-			return ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
-		}
-		return ServiceError{err.Error(), http.StatusInternalServerError}
-	}
-	return nil
-}
+// func Delete(id string) error {
+// 	idAsUUID, err := idStrToUUID(id)
+// 	if err != nil {
+// 		return err
+// 	}
+// 	err = data.Delete(data.ID(idAsUUID))
+// 	if err != nil {
+// 		var dbErr data.DBError
+// 		if errors.As(err, &dbErr) {
+// 			return ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
+// 		}
+// 		return ServiceError{err.Error(), http.StatusInternalServerError}
+// 	}
+// 	return nil
+// }
 
 func idStrToUUID(id string) (uuid.UUID, error) {
 	if id == "" {

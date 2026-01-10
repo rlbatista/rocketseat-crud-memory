@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crud-memory/data"
 	"crud-memory/service"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ID uuid.UUID
@@ -34,70 +36,74 @@ type Response struct {
 	Data  any    `json:"data,omitempty"`
 }
 
-func NewHandler() http.Handler {
+func NewHandler(dbPool *pgxpool.Pool) http.Handler {
+	svc := service.NewUserService(*data.NewUserRepository(dbPool))
+
 	r := chi.NewMux()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Route("/api/users", func(r chi.Router) {
-		r.Post("/", handleCreateUser)
-		r.Get("/", handleFindAll)
-		r.Get("/{id}", handleFindById)
-		r.Put("/{id}", handleUpdateUser)
-		r.Delete("/{id}", handleDeleteUser)
+		r.Post("/", handleCreateUser(svc))
+		// r.Get("/", handleFindAll)
+		// r.Get("/{id}", handleFindById)
+		// r.Put("/{id}", handleUpdateUser)
+		// r.Delete("/{id}", handleDeleteUser)
 	})
 	return r
 }
 
-func handleCreateUser(w http.ResponseWriter, r *http.Request) {
-	userDto, err := extractUserFromRequest(w, r)
-	if err != nil {
-		return
+func handleCreateUser(service *service.UserService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userDto, err := extractUserFromRequest(w, r)
+		if err != nil {
+			return
+		}
+		newUser, err := service.Create(userDto)
+		if err != nil {
+			sendJson(w, Response{Error: err.Error()}, http.StatusUnprocessableEntity)
+			return
+		}
+		sendJson(w, Response{Data: newUser}, http.StatusCreated)
 	}
-	newUser, err := service.Create(userDto)
-	if err != nil {
-		sendJson(w, Response{Error: err.Error()}, http.StatusUnprocessableEntity)
-		return
-	}
-	sendJson(w, Response{Data: newUser}, http.StatusCreated)
 }
 
-func handleFindAll(w http.ResponseWriter, r *http.Request) {
-	users, err := service.FindAll()
-	if mustRespondWithCorrectError(err, w) {
-		return
-	}
-	sendJson(w, Response{Data: users}, http.StatusOK)
-}
+// func handleFindAll(w http.ResponseWriter, r *http.Request) {
+// 	users, err := service.FindAll()
+// 	if mustRespondWithCorrectError(err, w) {
+// 		return
+// 	}
+// 	sendJson(w, Response{Data: users}, http.StatusOK)
+// }
 
-func handleFindById(w http.ResponseWriter, r *http.Request) {
-	user, err := service.FindById(chi.URLParam(r, "id"))
-	if mustRespondWithCorrectError(err, w) {
-		return
-	}
-	sendJson(w, Response{Data: user}, http.StatusOK)
-}
+// func handleFindById(w http.ResponseWriter, r *http.Request) {
+// 	user, err := service.FindById(chi.URLParam(r, "id"))
+// 	if mustRespondWithCorrectError(err, w) {
+// 		return
+// 	}
+// 	sendJson(w, Response{Data: user}, http.StatusOK)
+// }
 
-func handleUpdateUser(w http.ResponseWriter, r *http.Request) {
-	userDto, err := extractUserFromRequest(w, r)
-	if err != nil {
-		return
-	}
-	defer r.Body.Close()
-	updatedUser, err := service.Update(getUserWithId(chi.URLParam(r, "id"), userDto))
-	if mustRespondWithCorrectError(err, w) {
-		return
-	}
-	sendJson(w, Response{Data: updatedUser}, http.StatusCreated)
-}
+// func handleUpdateUser(w http.ResponseWriter, r *http.Request) {
+// 	userDto, err := extractUserFromRequest(w, r)
+// 	if err != nil {
+// 		return
+// 	}
+// 	defer r.Body.Close()
+// 	updatedUser, err := service.Update(getUserWithId(chi.URLParam(r, "id"), userDto))
+// 	if mustRespondWithCorrectError(err, w) {
+// 		return
+// 	}
+// 	sendJson(w, Response{Data: updatedUser}, http.StatusCreated)
+// }
 
-func handleDeleteUser(w http.ResponseWriter, r *http.Request) {
-	err := service.Delete(chi.URLParam(r, "id"))
-	if mustRespondWithCorrectError(err, w) {
-		return
-	}
-	sendJson(w, Response{}, http.StatusNoContent)
-}
+// func handleDeleteUser(w http.ResponseWriter, r *http.Request) {
+// 	err := service.Delete(chi.URLParam(r, "id"))
+// 	if mustRespondWithCorrectError(err, w) {
+// 		return
+// 	}
+// 	sendJson(w, Response{}, http.StatusNoContent)
+// }
 
 func extractUserFromRequest(w http.ResponseWriter, r *http.Request) (service.UserDTO, error) {
 	var body service.UserDTO
