@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16 
+    container_name: db_go-lang-crud
+    restart: always
+    environment:
+      - POSTGRES_USER=dbUser
+      - POSTGRES_DB=dbGoCrud
+      - POSTGRES_PASSWORD=S&nh@
+    ports:
+      - 7654:5432 
+    volumes:
+      - dbGoUsers:/var/lib/postgres/data
+volumes:
+  dbGoUsers:
+    driver: local
