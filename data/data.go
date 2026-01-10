@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -104,10 +105,16 @@ func (u *UserRepository) ListAll() ([]User, error) {
 	return users, nil
 }
 
-// func GetById(id ID) (user User, found bool) {
-// 	user, found = db.data[id]
-// 	return
-// }
+func (u *UserRepository) GetById(id ID) (User, error) {
+	dbUser, err := u.queries.GetUserById(u.ctx, pgtype.UUID{Bytes: [16]byte(id), Valid: true})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return User{}, nil
+		}
+		return User{}, DBError{"can't get user", ERR_GENERIC}
+	}
+	return userFromDbUser(dbUser), nil
+}
 
 // func Update(user User) (User, error) {
 // 	err := validateUser(user)

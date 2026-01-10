@@ -96,20 +96,23 @@ func (s *UserService) FindAll() ([]UserDTO, error) {
 	return users, nil
 }
 
-// func FindById(id string) (UserDTO, error) {
-// 	if id == "" {
-// 		return UserDTO{}, ServiceError{"id must be passed", http.StatusBadRequest}
-// 	}
-// 	dbUserJustId, err := UserDTO{ID: id}.toDbUser(true)
-// 	if err != nil {
-// 		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
-// 	}
-// 	user, found := data.GetById(dbUserJustId.Id)
-// 	if !found {
-// 		return UserDTO{}, ServiceError{"not found", http.StatusNotFound}
-// 	}
-// 	return fromDbUser(user), nil
-// }
+func (s *UserService) FindById(id string) (UserDTO, error) {
+	if id == "" {
+		return UserDTO{}, ServiceError{"id must be passed", http.StatusBadRequest}
+	}
+	dbUserJustId, err := UserDTO{ID: id}.toDbUser(true)
+	if err != nil {
+		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
+	}
+	user, err := s.repo.GetById(dbUserJustId.Id)
+	if err != nil {
+		return UserDTO{}, ServiceError{err.Error(), http.StatusInternalServerError}
+	}
+	if user == (data.User{}) {
+		return UserDTO{}, ServiceError{"not found", http.StatusNotFound}
+	}
+	return fromDbUser(user), nil
+}
 
 // func Update(user UserDTO) (UserDTO, error) {
 // 	dbUser, err := user.toDbUser(true)

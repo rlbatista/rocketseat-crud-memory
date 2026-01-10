@@ -46,7 +46,7 @@ func NewHandler(dbPool *pgxpool.Pool) http.Handler {
 	r.Route("/api/users", func(r chi.Router) {
 		r.Post("/", handleCreateUser(svc))
 		r.Get("/", handleFindAll(svc))
-		// r.Get("/{id}", handleFindById)
+		r.Get("/{id}", handleFindById(svc))
 		// r.Put("/{id}", handleUpdateUser)
 		// r.Delete("/{id}", handleDeleteUser)
 	})
@@ -78,13 +78,15 @@ func handleFindAll(service *service.UserService) http.HandlerFunc {
 	}
 }
 
-// func handleFindById(w http.ResponseWriter, r *http.Request) {
-// 	user, err := service.FindById(chi.URLParam(r, "id"))
-// 	if mustRespondWithCorrectError(err, w) {
-// 		return
-// 	}
-// 	sendJson(w, Response{Data: user}, http.StatusOK)
-// }
+func handleFindById(service *service.UserService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, err := service.FindById(chi.URLParam(r, "id"))
+		if mustRespondWithCorrectError(err, w) {
+			return
+		}
+		sendJson(w, Response{Data: user}, http.StatusOK)
+	}
+}
 
 // func handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 // 	userDto, err := extractUserFromRequest(w, r)
