@@ -114,21 +114,21 @@ func (s *UserService) FindById(id string) (UserDTO, error) {
 	return fromDbUser(user), nil
 }
 
-// func Update(user UserDTO) (UserDTO, error) {
-// 	dbUser, err := user.toDbUser(true)
-// 	if err != nil {
-// 		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
-// 	}
-// 	updatedUser, err := data.Update(dbUser)
-// 	if err != nil {
-// 		var dbErr data.DBError
-// 		if errors.As(err, &dbErr) {
-// 			return UserDTO{}, ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
-// 		}
-// 		return UserDTO{}, ServiceError{err.Error(), http.StatusInternalServerError}
-// 	}
-// 	return fromDbUser(updatedUser), nil
-// }
+func (s *UserService) Update(user UserDTO) (UserDTO, error) {
+	dbUser, err := user.toDbUser(true)
+	if err != nil {
+		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
+	}
+	updatedUser, err := s.repo.Update(dbUser)
+	if err != nil {
+		var dbErr data.DBError
+		if errors.As(err, &dbErr) {
+			return UserDTO{}, ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
+		}
+		return UserDTO{}, ServiceError{err.Error(), http.StatusInternalServerError}
+	}
+	return fromDbUser(updatedUser), nil
+}
 
 // func Delete(id string) error {
 // 	idAsUUID, err := idStrToUUID(id)

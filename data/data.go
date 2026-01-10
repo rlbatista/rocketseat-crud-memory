@@ -116,24 +116,29 @@ func (u *UserRepository) GetById(id ID) (User, error) {
 	return userFromDbUser(dbUser), nil
 }
 
-// func Update(user User) (User, error) {
-// 	err := validateUser(user)
-// 	if err != nil {
-// 		return User{}, err
-// 	}
-// 	_, found := db.data[user.Id]
-// 	if !found {
-// 		return User{}, DBError{"not found", ERR_NOT_FOUND}
-// 	}
-// 	updatedUser := User{
-// 		Id:        user.Id,
-// 		FirstName: user.FirstName,
-// 		LastName:  user.LastName,
-// 		Biography: user.Biography,
-// 	}
-// 	db.data[user.Id] = updatedUser
-// 	return user, nil
-// }
+func (u *UserRepository) Update(user User) (User, error) {
+	err := validateUser(user)
+	if err != nil {
+		return User{}, err
+	}
+	dbUser, err := u.GetById(user.Id)
+	if err != nil {
+		return User{}, err
+	}
+	if dbUser == (User{}) {
+		return User{}, DBError{"not found", ERR_NOT_FOUND}
+	}
+	updatedUser, err := u.queries.UpdateUser(u.ctx, db.UpdateUserParams{
+		ID:        pgtype.UUID{Bytes: [16]byte(dbUser.Id), Valid: true},
+		FirstName: pgtype.Text{String: user.FirstName, Valid: true},
+		LastName:  pgtype.Text{String: user.LastName, Valid: true},
+		Biography: pgtype.Text{String: user.Biography, Valid: true},
+	})
+	if err != nil {
+		return User{}, DBError{"can't update user", ERR_GENERIC}
+	}
+	return userFromDbUser(updatedUser), nil
+}
 
 // func Delete(id ID) error {
 // 	_, found := db.data[id]

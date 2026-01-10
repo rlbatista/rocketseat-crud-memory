@@ -47,7 +47,7 @@ func NewHandler(dbPool *pgxpool.Pool) http.Handler {
 		r.Post("/", handleCreateUser(svc))
 		r.Get("/", handleFindAll(svc))
 		r.Get("/{id}", handleFindById(svc))
-		// r.Put("/{id}", handleUpdateUser)
+		r.Put("/{id}", handleUpdateUser(svc))
 		// r.Delete("/{id}", handleDeleteUser)
 	})
 	return r
@@ -88,18 +88,20 @@ func handleFindById(service *service.UserService) http.HandlerFunc {
 	}
 }
 
-// func handleUpdateUser(w http.ResponseWriter, r *http.Request) {
-// 	userDto, err := extractUserFromRequest(w, r)
-// 	if err != nil {
-// 		return
-// 	}
-// 	defer r.Body.Close()
-// 	updatedUser, err := service.Update(getUserWithId(chi.URLParam(r, "id"), userDto))
-// 	if mustRespondWithCorrectError(err, w) {
-// 		return
-// 	}
-// 	sendJson(w, Response{Data: updatedUser}, http.StatusCreated)
-// }
+func handleUpdateUser(service *service.UserService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userDto, err := extractUserFromRequest(w, r)
+		if err != nil {
+			return
+		}
+		defer r.Body.Close()
+		updatedUser, err := service.Update(getUserWithId(chi.URLParam(r, "id"), userDto))
+		if mustRespondWithCorrectError(err, w) {
+			return
+		}
+		sendJson(w, Response{Data: updatedUser}, http.StatusOK)
+	}
+}
 
 // func handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 // 	err := service.Delete(chi.URLParam(r, "id"))
