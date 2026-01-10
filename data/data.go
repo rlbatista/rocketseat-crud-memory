@@ -32,7 +32,7 @@ type User struct {
 	Biography string
 }
 
-func (u *User) fromDbUser(dbUser db.User) User {
+func userFromDbUser(dbUser db.User) User {
 	return User{
 		Id:        dbUser.ID.Bytes,
 		FirstName: dbUser.FirstName.String,
@@ -89,8 +89,7 @@ func (u *UserRepository) Create(user User) (User, error) {
 	if err != nil {
 		return User{}, DBError{"can't create new user", ERR_USER_CREATION}
 	}
-	userToReturn := User{}
-	return userToReturn.fromDbUser(savedUser), nil
+	return userFromDbUser(savedUser), nil
 }
 
 func (u *UserRepository) ListAll() ([]User, error) {
@@ -100,8 +99,7 @@ func (u *UserRepository) ListAll() ([]User, error) {
 	}
 	users := make([]User, 0, len(dbUsers))
 	for _, user := range dbUsers {
-		userMaping := User{}
-		users = append(users, userMaping.fromDbUser(user))
+		users = append(users, userFromDbUser(user))
 	}
 	return users, nil
 }
