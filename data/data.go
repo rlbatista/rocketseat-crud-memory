@@ -140,11 +140,17 @@ func (u *UserRepository) Update(user User) (User, error) {
 	return userFromDbUser(updatedUser), nil
 }
 
-// func Delete(id ID) error {
-// 	_, found := db.data[id]
-// 	if !found {
-// 		return DBError{"not found", ERR_NOT_FOUND}
-// 	}
-// 	delete(db.data, id)
-// 	return nil
-// }
+func (u *UserRepository) Delete(id ID) error {
+	dbUser, err := u.GetById(id)
+	if err != nil {
+		return err
+	}
+	if dbUser == (User{}) {
+		return DBError{"not found", ERR_NOT_FOUND}
+	}
+	err = u.queries.DeleteUser(u.ctx, pgtype.UUID{Bytes: [16]byte(id), Valid: true})
+	if err != nil {
+		return DBError{"can't delete user", ERR_GENERIC}
+	}
+	return nil
+}

@@ -130,21 +130,21 @@ func (s *UserService) Update(user UserDTO) (UserDTO, error) {
 	return fromDbUser(updatedUser), nil
 }
 
-// func Delete(id string) error {
-// 	idAsUUID, err := idStrToUUID(id)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	err = data.Delete(data.ID(idAsUUID))
-// 	if err != nil {
-// 		var dbErr data.DBError
-// 		if errors.As(err, &dbErr) {
-// 			return ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
-// 		}
-// 		return ServiceError{err.Error(), http.StatusInternalServerError}
-// 	}
-// 	return nil
-// }
+func (s *UserService) Delete(id string) error {
+	idAsUUID, err := idStrToUUID(id)
+	if err != nil {
+		return err
+	}
+	err = s.repo.Delete(data.ID(idAsUUID))
+	if err != nil {
+		var dbErr data.DBError
+		if errors.As(err, &dbErr) {
+			return ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
+		}
+		return ServiceError{err.Error(), http.StatusInternalServerError}
+	}
+	return nil
+}
 
 func idStrToUUID(id string) (uuid.UUID, error) {
 	if id == "" {
