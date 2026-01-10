@@ -54,6 +54,7 @@ var srvDBMapErrCode = map[int]int{
 	data.ERR_NOT_FOUND:     http.StatusNotFound,
 	data.ERR_VALIDATION:    http.StatusUnprocessableEntity,
 	data.ERR_USER_CREATION: http.StatusInternalServerError,
+	data.ERR_GENERIC:       http.StatusInternalServerError,
 }
 
 func NewUserService(repo data.UserRepository) *UserService {
@@ -76,22 +77,24 @@ func (s *UserService) Create(user UserDTO) (UserDTO, error) {
 	return fromDbUser(newUser), nil
 }
 
-// func FindAll() ([]UserDTO, error) {
-// 	dbUsers := data.ListAll()
-// 	if len(dbUsers) == 0 {
-// 		return nil, ServiceError{msg: "empty data", Code: http.StatusNoContent}
-// 	}
-// 	users := make([]UserDTO, 0, len(dbUsers))
-// 	for _, dbUser := range dbUsers {
-// 		users = append(users,
-// 			UserDTO{
-// 				ID:        dbUser.Id.ToString(),
-// 				FirstName: dbUser.FirstName,
-// 				LastName:  dbUser.LastName,
-// 				Biography: dbUser.Biography})
-// 	}
-// 	return users, nil
-// }
+func (s *UserService) FindAll() ([]UserDTO, error) {
+	dbUsers, err := s.repo.ListAll()
+	if err != nil {
+		var dbErr data.DBError
+		if errors.As(err, &dbErr) {
+			return nil, ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
+		}
+		return nil, ServiceError{err.Error(), http.StatusInternalServerError}
+	}
+	if len(dbUsers) == 0 {
+		return nil, ServiceError{msg: "empty data", Code: http.StatusNoContent}
+	}
+	users := make([]UserDTO, 0, len(dbUsers))
+	for _, dbUser := range dbUsers {
+		users = append(users, fromDbUser(dbUser))
+	}
+	return users, nil
+}
 
 // func FindById(id string) (UserDTO, error) {
 // 	if id == "" {

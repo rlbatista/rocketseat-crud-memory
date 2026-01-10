@@ -32,6 +32,15 @@ type User struct {
 	Biography string
 }
 
+func (u *User) fromDbUser(dbUser db.User) User {
+	return User{
+		Id:        dbUser.ID.Bytes,
+		FirstName: dbUser.FirstName.String,
+		LastName:  dbUser.LastName.String,
+		Biography: dbUser.Biography.String,
+	}
+}
+
 type DBError struct {
 	msg  string
 	Code int
@@ -44,6 +53,7 @@ func (dbE DBError) Error() string {
 const ERR_NOT_FOUND int = 10
 const ERR_VALIDATION int = 20
 const ERR_USER_CREATION int = 30
+const ERR_GENERIC = 40
 
 func validateUser(user User) error {
 	var errorResult error
@@ -79,18 +89,22 @@ func (u *UserRepository) Create(user User) (User, error) {
 	if err != nil {
 		return User{}, DBError{"can't create new user", ERR_USER_CREATION}
 	}
-	userToReturn := User{
-		Id:        savedUser.ID.Bytes,
-		FirstName: savedUser.FirstName.String,
-		LastName:  savedUser.LastName.String,
-		Biography: savedUser.Biography.String,
-	}
-	return userToReturn, nil
+	userToReturn := User{}
+	return userToReturn.fromDbUser(savedUser), nil
 }
 
-// func ListAll() []User {
-// 	return slices.Collect(maps.Values(db.data))
-// }
+func (u *UserRepository) ListAll() ([]User, error) {
+	dbUsers, err := u.queries.ListUsers(u.ctx)
+	if err != nil {
+		return nil, DBError{"can't list users", ERR_GENERIC}
+	}
+	users := make([]User, 0, len(dbUsers))
+	for _, user := range dbUsers {
+		userMaping := User{}
+		users = append(users, userMaping.fromDbUser(user))
+	}
+	return users, nil
+}
 
 // func GetById(id ID) (user User, found bool) {
 // 	user, found = db.data[id]
