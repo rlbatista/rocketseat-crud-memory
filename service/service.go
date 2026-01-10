@@ -1,7 +1,7 @@
 package service
 
 import (
-	"crud-memory/db"
+	"crud-memory/data"
 	"errors"
 	"net/http"
 
@@ -15,24 +15,24 @@ type UserDTO struct {
 	Biography string `json:"biography"`
 }
 
-func (dto UserDTO) toDbUser(considerId bool) (db.User, error) {
+func (dto UserDTO) toDbUser(considerId bool) (data.User, error) {
 	var id uuid.UUID
 	if considerId {
 		err := uuid.Validate(dto.ID)
 		if err != nil {
-			return db.User{}, errors.New("invalid id")
+			return data.User{}, errors.New("invalid id")
 		}
 		id, _ = uuid.Parse(dto.ID)
 	}
-	return db.User{
-		Id:        db.ID(id),
+	return data.User{
+		Id:        data.ID(id),
 		FirstName: dto.FirstName,
 		LastName:  dto.LastName,
 		Biography: dto.Biography,
 	}, nil
 }
 
-func fromDbUser(dbUser db.User) UserDTO {
+func fromDbUser(dbUser data.User) UserDTO {
 	return UserDTO{
 		ID:        dbUser.Id.ToString(),
 		FirstName: dbUser.FirstName,
@@ -51,8 +51,8 @@ func (se ServiceError) Error() string {
 }
 
 var srvDBMapErrCode = map[int]int{
-	db.ERR_NOT_FOUND:  http.StatusNotFound,
-	db.ERR_VALIDATION: http.StatusUnprocessableEntity,
+	data.ERR_NOT_FOUND:  http.StatusNotFound,
+	data.ERR_VALIDATION: http.StatusUnprocessableEntity,
 }
 
 func Create(user UserDTO) (UserDTO, error) {
@@ -60,7 +60,7 @@ func Create(user UserDTO) (UserDTO, error) {
 	if err != nil {
 		return UserDTO{}, err
 	}
-	newUser, err := db.Create(dbUser)
+	newUser, err := data.Create(dbUser)
 	if err != nil {
 		return UserDTO{}, err
 	}
@@ -68,7 +68,7 @@ func Create(user UserDTO) (UserDTO, error) {
 }
 
 func FindAll() ([]UserDTO, error) {
-	dbUsers := db.ListAll()
+	dbUsers := data.ListAll()
 	if len(dbUsers) == 0 {
 		return nil, ServiceError{msg: "empty data", Code: http.StatusNoContent}
 	}
@@ -92,7 +92,7 @@ func FindById(id string) (UserDTO, error) {
 	if err != nil {
 		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
 	}
-	user, found := db.GetById(dbUserJustId.Id)
+	user, found := data.GetById(dbUserJustId.Id)
 	if !found {
 		return UserDTO{}, ServiceError{"not found", http.StatusNotFound}
 	}
@@ -104,9 +104,9 @@ func Update(user UserDTO) (UserDTO, error) {
 	if err != nil {
 		return UserDTO{}, ServiceError{err.Error(), http.StatusBadRequest}
 	}
-	updatedUser, err := db.Update(dbUser)
+	updatedUser, err := data.Update(dbUser)
 	if err != nil {
-		var dbErr db.DBError
+		var dbErr data.DBError
 		if errors.As(err, &dbErr) {
 			return UserDTO{}, ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
 		}
@@ -120,9 +120,9 @@ func Delete(id string) error {
 	if err != nil {
 		return err
 	}
-	err = db.Delete(db.ID(idAsUUID))
+	err = data.Delete(data.ID(idAsUUID))
 	if err != nil {
-		var dbErr db.DBError
+		var dbErr data.DBError
 		if errors.As(err, &dbErr) {
 			return ServiceError{dbErr.Error(), srvDBMapErrCode[dbErr.Code]}
 		}
